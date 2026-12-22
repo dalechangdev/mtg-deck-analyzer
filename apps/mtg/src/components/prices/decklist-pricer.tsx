@@ -4,11 +4,11 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Textarea } from "@/components/ui/textarea";
 import { buttonVariants } from "@/components/ui/button";
-import { formatCents, PriceTable, type Checking } from "@/components/prices/price-table";
+import { PriceTable, type Checking } from "@/components/prices/price-table";
 import { SaveAsDeckButton } from "@/components/prices/save-as-deck-button";
 import { cn } from "@/lib/utils";
 import { MAX_ATTEMPTS_PER_CARD } from "@/lib/printing-choice";
-import { summarize } from "@/lib/price-summary";
+import { formatCents, summarize } from "@/lib/price-summary";
 import type { CardPrice, PricedLine, PriceEvent } from "@/lib/price-events";
 
 export function DecklistPricer({

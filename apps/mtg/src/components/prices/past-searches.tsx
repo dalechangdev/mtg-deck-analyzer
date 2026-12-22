@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatCents } from "@/components/prices/price-table";
+import { formatCents } from "@/lib/price-summary";
 
 type SearchRow = {
   id: string;

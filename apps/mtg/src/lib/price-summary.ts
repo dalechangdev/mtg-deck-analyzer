@@ -24,6 +24,12 @@ export type PriceSummary = {
   totalCards: number;
 };
 
+export function formatCents(cents: number, currency: string | null) {
+  return new Intl.NumberFormat("en", { style: "currency", currency: currency ?? "EUR" }).format(
+    cents / 100
+  );
+}
+
 /** Unit price used for totals: only an in-stock copy counts. */
 export function unitPriceCents(result: CardPrice | undefined): number | null {
   return result?.status === "in_stock" ? (result.best?.lowestPriceCents ?? null) : null;

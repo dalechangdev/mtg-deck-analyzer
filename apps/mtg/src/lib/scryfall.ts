@@ -25,6 +25,7 @@ export interface ScryfallCard {
   set_name: string;
   released_at?: string;
   rarity: string;
+  prices?: Record<string, string | null>;
   collector_number: string;
   scryfall_uri: string;
 }
@@ -124,6 +125,36 @@ export async function fetchPaperPrintings(oracleId: string): Promise<PaperPrinti
     }
   }
   return [...bySet.values()];
+}
+
+/**
+ * Cheapest paper price of each card in EUR cents (Scryfall's copy of
+ * Cardmarket), by oracle id; cards without one are left out. One request, so
+ * keep it to a page of cards: Scryfall caps a query at 1000 characters, about
+ * 20 ids.
+ */
+export async function fetchLowestEurCents(oracleIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (oracleIds.length === 0) return out;
+  const params = new URLSearchParams({
+    q: `(${oracleIds.map((id) => `oracleid:${id}`).join(" or ")}) game:paper prefer:eur-low`,
+    unique: "cards",
+  });
+  const res = await paced(() =>
+    fetch(`${SCRYFALL_API}/cards/search?${params}`, {
+      headers: { "User-Agent": "mtg-deck-builder/1.0", Accept: "application/json" },
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(5000),
+    })
+  );
+  if (res.status === 404) return out;
+  if (!res.ok) throw new Error(`Scryfall price fetch failed: ${res.status}`);
+  const data = (await res.json()) as { data: ScryfallCard[] };
+  for (const card of data.data) {
+    const eur = card.prices?.eur ?? card.prices?.eur_foil;
+    if (eur) out.set(card.oracle_id, Math.round(Number(eur) * 100));
+  }
+  return out;
 }
 
 // Cards belonging to a single set, optionally filtered by a name query,

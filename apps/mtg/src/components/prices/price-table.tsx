@@ -1,6 +1,7 @@
 import { LoaderCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { unitPriceCents } from "@/lib/price-summary";
+import { AlternativesButton, AlternativesProvider } from "@/components/prices/alternatives";
+import { formatCents, unitPriceCents } from "@/lib/price-summary";
 import type { CardPrice, PricedLine, PrintingAttempt } from "@/lib/price-events";
 
 /**
@@ -9,12 +10,6 @@ import type { CardPrice, PricedLine, PrintingAttempt } from "@/lib/price-events"
  */
 
 const BOARD_LABEL = { commanders: "Commander", mainboard: null } as const;
-
-export function formatCents(cents: number, currency: string | null) {
-  return new Intl.NumberFormat("en", { style: "currency", currency: currency ?? "EUR" }).format(
-    cents / 100
-  );
-}
 
 function formatAge(iso: string) {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
@@ -71,59 +66,76 @@ export function PriceTable({
 
   if (rows.length === 0) return null;
 
+  const keysOf = (from: PricedLine[]) => [...new Set(from.flatMap((l) => (l.key ? [l.key] : [])))];
+
   // Every cell stays on one line so rows keep one height; on a narrow screen
   // the table scrolls sideways instead of growing taller.
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-ui whitespace-nowrap">
-        <thead className="text-label uppercase tracking-wide text-muted-foreground">
-          <tr className="border-b border-border text-left">
-            <th className="py-2 pr-2 font-medium">Qty</th>
-            <th className="py-2 pr-2 font-medium" title="Copies in your library when this search ran">
-              Owned
-            </th>
-            <th className="py-2 pr-2 font-medium">Card</th>
-            <th className="py-2 pr-2 font-medium">Printing</th>
-            <th className="py-2 pr-2 font-medium text-right">Each</th>
-            <th className="py-2 pr-2 font-medium text-right">Total</th>
-            <th className="py-2 font-medium">Ítaca</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ line, result, each, total }, i) => (
-            <tr key={`${line.board}|${line.name}|${line.namedSetCode}|${i}`} className="border-b border-border/50">
-              <td className="py-1.5 pr-2 tabular-nums align-top">{line.quantity}</td>
-              <td className="py-1.5 pr-2 tabular-nums align-top">
-                <OwnedCell line={line} />
-              </td>
-              <td className="py-1.5 pr-2 align-top">
-                {line.name}
-                {BOARD_LABEL[line.board] && (
-                  <Badge variant="secondary" className="ml-2">{BOARD_LABEL[line.board]}</Badge>
-                )}
-              </td>
-              <td className="py-1.5 pr-2 text-muted-foreground align-top">
-                <PrintingCell line={line} result={result} />
-              </td>
-              <td className="py-1.5 pr-2 text-right tabular-nums align-top">
-                {each != null ? formatCents(each, result?.best?.currency ?? null) : ""}
-              </td>
-              <td className="py-1.5 pr-2 text-right tabular-nums align-top">
-                {total != null ? formatCents(total, result?.best?.currency ?? null) : ""}
-              </td>
-              <td className="py-1.5 text-muted-foreground align-top">
-                <StatusCell
-                  line={line}
-                  result={result}
-                  pendingLabel={pendingLabel}
-                  checking={line.key && line.key === checking?.key ? checking : null}
-                />
-              </td>
+    <AlternativesProvider
+      commanderIds={keysOf(lines.filter((l) => l.board === "commanders"))}
+      listIds={keysOf(lines)}
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full text-ui whitespace-nowrap">
+          <thead className="text-label uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b border-border text-left">
+              <th className="py-2 pr-2 font-medium">Qty</th>
+              <th className="py-2 pr-2 font-medium" title="Copies in your library when this search ran">
+                Owned
+              </th>
+              <th className="py-2 pr-2 font-medium">Card</th>
+              <th className="py-2 pr-2 font-medium">Printing</th>
+              <th className="py-2 pr-2 font-medium text-right">Each</th>
+              <th className="py-2 pr-2 font-medium text-right">Total</th>
+              <th className="py-2 pr-2 font-medium">Alternatives</th>
+              <th className="py-2 font-medium">Ítaca</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {rows.map(({ line, result, each, total }, i) => (
+              <tr key={`${line.board}|${line.name}|${line.namedSetCode}|${i}`} className="border-b border-border/50">
+                <td className="py-1.5 pr-2 tabular-nums align-top">{line.quantity}</td>
+                <td className="py-1.5 pr-2 tabular-nums align-top">
+                  <OwnedCell line={line} />
+                </td>
+                <td className="py-1.5 pr-2 align-top">
+                  {line.name}
+                  {BOARD_LABEL[line.board] && (
+                    <Badge variant="secondary" className="ml-2">{BOARD_LABEL[line.board]}</Badge>
+                  )}
+                </td>
+                <td className="py-1.5 pr-2 text-muted-foreground align-top">
+                  <PrintingCell line={line} result={result} />
+                </td>
+                <td className="py-1.5 pr-2 text-right tabular-nums align-top">
+                  {each != null ? formatCents(each, result?.best?.currency ?? null) : ""}
+                </td>
+                <td className="py-1.5 pr-2 text-right tabular-nums align-top">
+                  {total != null ? formatCents(total, result?.best?.currency ?? null) : ""}
+                </td>
+                <td className="py-1 pr-2 align-top">
+                  {line.key && (
+                    <AlternativesButton
+                      id={line.key}
+                      name={line.name}
+                      priceLabel={each != null ? formatCents(each, result?.best?.currency ?? null) : null}
+                    />
+                  )}
+                </td>
+                <td className="py-1.5 text-muted-foreground align-top">
+                  <StatusCell
+                    line={line}
+                    result={result}
+                    pendingLabel={pendingLabel}
+                    checking={line.key && line.key === checking?.key ? checking : null}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </AlternativesProvider>
   );
 }
 
