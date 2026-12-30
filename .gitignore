@@ -49,3 +49,10 @@ apps/mtg/src/generated/prisma
 
 .env
 .DS_Store
+
+# local AI tool settings and installed skills
+/.claude/
+/apps/mtg/.agents/
+/apps/mtg/.claude/
+/apps/mtg/.windsurf/
+/apps/mtg/skills-lock.json
