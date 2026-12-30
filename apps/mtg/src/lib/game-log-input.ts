@@ -26,21 +26,21 @@ function fail(error: string): ValidationFailure {
 /**
  * `YYYY-MM-DD` → 12:00 UTC on that date.
  *
- * A game is logged by calendar day, not instant. Storing noon UTC means the
+ * Games and swaps are dated by calendar day, not instant. Storing noon UTC means the
  * `toISOString().slice(0, 10)` read-back is the same day the player picked,
  * whichever timezone they entered it from.
  */
-function parsePlayedAt(raw: unknown): ValidationResult<Date> {
+export function parseCalendarDate(raw: unknown, field: string): ValidationResult<Date> {
   if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    return fail("playedAt must be a date (YYYY-MM-DD)");
+    return fail(`${field} must be a date (YYYY-MM-DD)`);
   }
   const date = new Date(`${raw}T12:00:00.000Z`);
   // Round-trip check rejects dates JS would roll over, like 2026-02-31.
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) {
-    return fail("playedAt is not a real date");
+    return fail(`${field} is not a real date`);
   }
   if (date.getTime() > Date.now() + FUTURE_TOLERANCE_MS) {
-    return fail("playedAt can't be in the future");
+    return fail(`${field} can't be in the future`);
   }
   return { ok: true, value: date };
 }
@@ -64,7 +64,7 @@ function parseFields(body: Record<string, unknown>): ValidationResult<GameFields
   const fields: GameFields = {};
 
   if ("playedAt" in body) {
-    const playedAt = parsePlayedAt(body.playedAt);
+    const playedAt = parseCalendarDate(body.playedAt, "playedAt");
     if (!playedAt.ok) return playedAt;
     fields.playedAt = playedAt.value;
   }

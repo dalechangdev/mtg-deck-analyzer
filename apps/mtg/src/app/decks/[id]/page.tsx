@@ -21,7 +21,7 @@ export default async function DeckPage({
     // findFirst, not findUnique: the deck must match the id AND the owner, so
     // another account's deck id resolves to notFound() rather than rendering.
     prisma.deck.findFirst({
-      where: { id, userId },
+      where: { id, userId, deletedAt: null },
       include: { themes: true },
     }),
     prisma.deckTheme.findMany({ orderBy: { name: "asc" } }),

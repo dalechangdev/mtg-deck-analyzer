@@ -25,7 +25,7 @@ export default async function DeckAnalysisPage({
   const { templateId: requested, v } = await searchParams;
 
   const deck = await prisma.deck.findFirst({
-    where: { id, userId },
+    where: { id, userId, deletedAt: null },
     select: { id: true, name: true },
   });
   if (!deck) notFound();

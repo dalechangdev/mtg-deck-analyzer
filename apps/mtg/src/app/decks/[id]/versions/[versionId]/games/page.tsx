@@ -6,7 +6,7 @@ import { PageShell } from "@/components/ui/shell";
 import { GameLog } from "@/components/decks/game-log";
 import { loadVersionSummaries, resolveVersionId } from "@/lib/deck-version-loader";
 import { gameLogOrderBy, toGameLogEntry } from "@/lib/game-log-input";
-import { deckPageUrl, gamesPageUrl } from "@/lib/deck-api";
+import { deckPageUrl, gamesPageUrl, shortVersionName } from "@/lib/deck-api";
 import { cn } from "@/lib/utils";
 
 export default async function GameLogPage({
@@ -18,7 +18,7 @@ export default async function GameLogPage({
   const userId = await requireUserId();
 
   const deck = await prisma.deck.findFirst({
-    where: { id, userId },
+    where: { id, userId, deletedAt: null },
     select: { name: true },
   });
   if (!deck) notFound();
@@ -44,7 +44,7 @@ export default async function GameLogPage({
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0">
           <h1 className="text-title font-semibold truncate">
-            {deck.name} · {version.name}
+            {deck.name} · {shortVersionName(version.name)}
           </h1>
           <p className="text-body text-muted-foreground">
             {version.record.games === 0
@@ -80,7 +80,7 @@ export default async function GameLogPage({
                   : "border-border text-muted-foreground hover:text-foreground"
               )}
             >
-              {v.name}
+              {shortVersionName(v.name)}
               <span className="ml-1.5 text-label text-muted-foreground">{v.record.games}</span>
             </Link>
           ))}

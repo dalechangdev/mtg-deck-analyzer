@@ -4,6 +4,7 @@ import { requireUserId } from "@/lib/auth";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PageShell } from "@/components/ui/shell";
+import { DeleteDeckButton, RestoreDeckButton } from "@/components/decks/deck-delete-buttons";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export default async function DecksPage() {
   const userId = await requireUserId();
 
   const decks = await prisma.deck.findMany({
-    where: { userId },
+    where: { userId, deletedAt: null },
     orderBy: { updatedAt: "desc" },
     include: {
       // Commander and card count describe the version the deck opens on.
@@ -33,6 +34,12 @@ export default async function DecksPage() {
         },
       },
     },
+  });
+
+  const deleted = await prisma.deck.findMany({
+    where: { userId, deletedAt: { not: null } },
+    orderBy: { deletedAt: "desc" },
+    select: { id: true, name: true, deletedAt: true },
   });
 
   return (
@@ -67,36 +74,59 @@ export default async function DecksPage() {
               imageUris?.art_crop ?? imageUris?.normal ?? commanderCard?.faces[0]?.imageUri ?? null;
 
             return (
-              <Link
-                key={deck.id}
-                href={`/decks/${deck.id}`}
-                className="group rounded-xl border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors"
-              >
-                <div className="h-28 bg-muted overflow-hidden">
-                  {imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={imageUrl}
-                      alt={commanderCard?.name ?? ""}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-muted-foreground text-body">
-                      No Commander
-                    </div>
-                  )}
-                </div>
-                <div className="p-3 space-y-0.5">
-                  <div className="font-medium text-ui truncate">{deck.name}</div>
-                  {commanderCard && (
-                    <div className="text-body text-muted-foreground truncate">{commanderCard.name}</div>
-                  )}
-                  <div className="text-body text-muted-foreground">{cardCount} / 100 cards</div>
-                </div>
-              </Link>
+              // The delete button sits beside the link, not inside it: a button in
+              // an anchor is invalid and would navigate.
+              <div key={deck.id} className="group relative">
+                <Link
+                  href={`/decks/${deck.id}`}
+                  className="block rounded-xl border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors"
+                >
+                  <div className="h-28 bg-muted overflow-hidden">
+                    {imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={imageUrl}
+                        alt={commanderCard?.name ?? ""}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-muted-foreground text-body">
+                        No Commander
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3 space-y-0.5">
+                    <div className="font-medium text-ui truncate">{deck.name}</div>
+                    {commanderCard && (
+                      <div className="text-body text-muted-foreground truncate">{commanderCard.name}</div>
+                    )}
+                    <div className="text-body text-muted-foreground">{cardCount} / 100 cards</div>
+                  </div>
+                </Link>
+                <DeleteDeckButton id={deck.id} name={deck.name} />
+              </div>
             );
           })}
         </div>
+      )}
+
+      {deleted.length > 0 && (
+        <details className="text-body">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+            Deleted decks ({deleted.length})
+          </summary>
+          <ul className="mt-2 max-w-md divide-y divide-border rounded-xl border border-border">
+            {deleted.map((deck) => (
+              <li key={deck.id} className="flex items-center gap-3 px-3 py-2">
+                <span className="min-w-0 flex-1 truncate">{deck.name}</span>
+                <span className="text-label text-muted-foreground">
+                  {deck.deletedAt?.toISOString().slice(0, 10)}
+                </span>
+                <RestoreDeckButton id={deck.id} name={deck.name} />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </PageShell>
   );

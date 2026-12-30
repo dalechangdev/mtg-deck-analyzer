@@ -78,7 +78,7 @@ Two apps that share one scraping core. There is no deployment config in the repo
   and read the relevant plan before resuming work on a feature. Active: `deck-versions.md`,
   `land-base-matrix.md`, `graphql-endpoint.md`, `template-builder.md`,
   `template-library.md`, `moxfield-prices.md`, `saved-commanders.md`,
-  `price-alternatives.md`.
+  `price-alternatives.md`, `bulk-swaps.md`.
 - `docs/ideas/` — one Markdown file per cluster of "maybe later" work: what it would add,
   a sketch against the current code, and where the awkwardness is. Nothing here is
   committed to; move an idea into `docs/plans/` when it becomes a feature.
@@ -100,7 +100,13 @@ Every Prisma query over user-owned data must filter by the id from
 template-scoped Route Handler goes through `src/lib/ownership.ts` first. A missing
 filter silently reads every account's rows. Someone else's row answers 404, not 403.
 
-**`/api/graphql` inverts that, deliberately.** The GraphQL endpoint is the one place
+**Deleting a deck is a soft delete, and swap history is append-only.** Every Prisma
+query for a user's decks also filters `deletedAt: null` (`ownership.ts` does it for
+routes); only `/api/decks/[id]/restore` and the "Deleted decks" list look past it. A
+`DeckSwap` is never deleted: undoing one adds another (`src/lib/deck-swap.ts`), and a
+version that a swap points at can't be deleted. See `docs/plans/bulk-swaps.md`.
+
+**`/api/graphql` inverts the two-layer rule, deliberately.** The GraphQL endpoint is the one place
 where RLS *is* the boundary. `src/lib/graphql/rls.ts` opens a transaction, downgrades
 it to `authenticated` (or `anon`) with `set_config('role', …)` plus the verified JWT
 claims, and hands that transaction to every resolver. So resolvers carry no userId

@@ -40,6 +40,7 @@ export async function loadSavedCommanders(
     const decks = await prisma.deck.findMany({
       where: {
         userId,
+        deletedAt: null,
         currentVersion: {
           cards: { some: { isCommander: true, cardId: { in: rows.map((r) => r.cardId) } } },
         },

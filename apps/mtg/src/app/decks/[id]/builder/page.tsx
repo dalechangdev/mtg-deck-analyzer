@@ -20,7 +20,7 @@ export default async function DeckBuilderPage({
 
   const [deck, libraryCards] = await Promise.all([
     prisma.deck.findFirst({
-      where: { id, userId },
+      where: { id, userId, deletedAt: null },
       include: { themes: true },
     }),
     prisma.libraryCard.findMany({

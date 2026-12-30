@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { deckPageUrl, versionsApiUrl, type VersionSummary } from "@/lib/deck-api";
+import { deckPageUrl, shortVersionName, versionsApiUrl, type VersionSummary } from "@/lib/deck-api";
 
 type VersionRef = Pick<VersionSummary, "id" | "name">;
 
@@ -64,7 +64,7 @@ export function NewVersionModal({ deckId, versions, fromVersion, onClose }: Prop
 
   return (
     <Modal open onClose={onClose} size="sm">
-      <ModalHeader title="New version" description={`Starts as a copy of ${fromVersion.name}`} />
+      <ModalHeader title="New version" description={`Starts as a copy of ${shortVersionName(fromVersion.name)}`} />
 
       <ModalBody className="p-5 space-y-4">
         <div className="space-y-1.5">

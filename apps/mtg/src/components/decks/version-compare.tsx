@@ -8,7 +8,7 @@ import { SectionLabel } from "@/components/ui/section-header";
 import { cn } from "@/lib/utils";
 import { CATEGORY_ORDER } from "@/lib/commander";
 import { REQUIREMENT_STATUS_STYLE } from "@/lib/mtg-styles";
-import { compareUrl, deckPageUrl, gamesPageUrl, type VersionSummary } from "@/lib/deck-api";
+import { compareUrl, deckPageUrl, gamesPageUrl, shortVersionName, versionLabel, type VersionSummary } from "@/lib/deck-api";
 import {
   winRate,
   type ComparedVersion,
@@ -62,7 +62,7 @@ function VersionPicker({
       <SelectContent>
         {versions.map((v) => (
           <SelectItem key={v.id} value={v.id}>
-            {v.name}
+            {versionLabel(v)}
             {v.isCurrent ? " (current)" : ""}
           </SelectItem>
         ))}
@@ -189,7 +189,7 @@ export function VersionCompare({ deckId, deckName, comparison, templates }: Prop
 
   const versionHeading = (v: ComparedVersion) => (
     <th className="text-right font-medium px-3 py-2">
-      <span className="block text-foreground">{v.summary.name}</span>
+      <span className="block text-foreground">{shortVersionName(v.summary.name)}</span>
       <span className="flex justify-end gap-2 text-label font-normal">
         <Link href={deckPageUrl(deckId, v.summary.id)} className="hover:text-foreground">
           builder
@@ -282,13 +282,13 @@ export function VersionCompare({ deckId, deckName, comparison, templates }: Prop
         {diff.commander.from !== diff.commander.to && (
           <p className="text-body">
             Commander: <span className="text-muted-foreground">{diff.commander.from ?? "none"}</span> in{" "}
-            {b.summary.name} → <span className="font-medium">{diff.commander.to ?? "none"}</span> in{" "}
-            {a.summary.name}
+            {shortVersionName(b.summary.name)} → <span className="font-medium">{diff.commander.to ?? "none"}</span> in{" "}
+            {shortVersionName(a.summary.name)}
           </p>
         )}
         <div className="grid gap-3 md:grid-cols-3">
           <CardChanges
-            title={`In ${a.summary.name}, not ${b.summary.name}`}
+            title={`In ${shortVersionName(a.summary.name)}, not ${shortVersionName(b.summary.name)}`}
             total={`+${quantity(diff.added)}`}
             tone="text-success"
             empty={diff.added.length === 0}
@@ -298,7 +298,7 @@ export function VersionCompare({ deckId, deckName, comparison, templates }: Prop
             ))}
           </CardChanges>
           <CardChanges
-            title={`In ${b.summary.name}, not ${a.summary.name}`}
+            title={`In ${shortVersionName(b.summary.name)}, not ${shortVersionName(a.summary.name)}`}
             total={`−${quantity(diff.removed)}`}
             tone="text-danger"
             empty={diff.removed.length === 0}
@@ -308,7 +308,7 @@ export function VersionCompare({ deckId, deckName, comparison, templates }: Prop
             ))}
           </CardChanges>
           <CardChanges
-            title={`Count changed (${b.summary.name} → ${a.summary.name})`}
+            title={`Count changed (${shortVersionName(b.summary.name)} → ${shortVersionName(a.summary.name)})`}
             total={`${diff.changedQuantity.length}`}
             tone="text-muted-foreground"
             empty={diff.changedQuantity.length === 0}
@@ -324,8 +324,8 @@ export function VersionCompare({ deckId, deckName, comparison, templates }: Prop
       <section>
         <ManaCurveComparison
           series={[
-            { name: a.summary.name, bins: a.stats.curve, average: a.stats.averageCmc },
-            { name: b.summary.name, bins: b.stats.curve, average: b.stats.averageCmc },
+            { name: shortVersionName(a.summary.name), bins: a.stats.curve, average: a.stats.averageCmc },
+            { name: shortVersionName(b.summary.name), bins: b.stats.curve, average: b.stats.averageCmc },
           ]}
         />
       </section>
@@ -346,8 +346,8 @@ export function VersionCompare({ deckId, deckName, comparison, templates }: Prop
               <tr>
                 <th className="text-left font-medium px-3 py-2">Role</th>
                 <th className="text-right font-medium px-3 py-2">Target</th>
-                <th className="text-right font-medium px-3 py-2">{a.summary.name}</th>
-                <th className="text-right font-medium px-3 py-2">{b.summary.name}</th>
+                <th className="text-right font-medium px-3 py-2">{shortVersionName(a.summary.name)}</th>
+                <th className="text-right font-medium px-3 py-2">{shortVersionName(b.summary.name)}</th>
                 <th className="text-right font-medium px-3 py-2 w-24">Difference</th>
               </tr>
             </thead>

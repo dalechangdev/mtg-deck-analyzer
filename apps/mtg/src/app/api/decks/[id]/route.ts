@@ -75,9 +75,15 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const access = await requireDeckAccess(id);
   if (access.response) return access.response;
 
+  // A soft delete: the deck disappears everywhere, but its versions and swap
+  // history stay so POST /restore can bring it back.
+  //
   // Scoped by userId as well as id: the gate above already checked ownership,
   // but keeping it in the where clause means a future refactor that drops the
   // gate cannot turn this into "delete any deck by id".
-  await prisma.deck.deleteMany({ where: { id, userId: access.userId } });
+  await prisma.deck.updateMany({
+    where: { id, userId: access.userId },
+    data: { deletedAt: new Date() },
+  });
   return new NextResponse(null, { status: 204 });
 }

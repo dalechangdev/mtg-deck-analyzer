@@ -4,11 +4,14 @@ import Link from "next/link";
 import { deckPageUrl } from "@/lib/deck-api";
 
 /**
- * The three stages of a build: pick a commander, pile up everything that might
- * make it, then cut the pile down to a deck. Steps are guidance, not gates —
+ * The stages of a build: pick a commander, pile up everything that might make
+ * it, cut the pile down to a deck, then swap cards as you play it. Steps are guidance, not gates —
  * every one of them is reachable at any time.
  */
-export type BuildStep = "commander" | "potential" | "analysis";
+export type BuildStep = "commander" | "potential" | "analysis" | "swaps";
+
+/** The two steps that share the builder screen. */
+type BuilderStep = "commander" | "potential";
 
 interface Props {
   deckId: string;
@@ -20,7 +23,7 @@ interface Props {
   mainCount: number;
   deckSize?: number;
   /** Supplied by the builder, where steps 1 and 2 are the same screen. */
-  onStep?: (step: Exclude<BuildStep, "analysis">) => void;
+  onStep?: (step: BuilderStep) => void;
 }
 
 export function DeckSteps({
@@ -63,6 +66,14 @@ export function DeckSteps({
       label: "Analysis",
       done: mainCount >= deckSize,
       href: deckPageUrl(deckId, versionId, "/analysis"),
+    },
+    {
+      key: "swaps",
+      n: 4,
+      label: "Swaps",
+      // Never finished: a deck keeps changing.
+      done: false,
+      href: deckPageUrl(deckId, versionId, "/swaps"),
     },
   ];
 
@@ -112,7 +123,7 @@ export function DeckSteps({
               </Link>
             ) : (
               <button
-                onClick={() => onStep?.(step.key as Exclude<BuildStep, "analysis">)}
+                onClick={() => onStep?.(step.key as BuilderStep)}
                 className={className}
                 aria-current={active ? "step" : undefined}
               >

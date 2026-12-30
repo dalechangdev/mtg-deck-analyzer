@@ -47,6 +47,7 @@ model Card {
   themes          CardTheme[]
   oracleTags      CardOracleTag[]
   roleAssignments DeckCardRole[]
+  swapCards       DeckSwapCard[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -67,9 +68,9 @@ model CardTheme {
 // "draw" is a child of "card advantage", and most cards are tagged only at the
 // leaves.
 model OracleTag {
-  id          String   @id // Scryfall tag id
-  slug        String   @unique // what `otag:` takes
-  label       String   @unique
+  id          String          @id // Scryfall tag id
+  slug        String          @unique // what `otag:` takes
+  label       String          @unique
   description String?
   parentIds   String[]
   cards       CardOracleTag[]
@@ -143,6 +144,13 @@ model Deck {
   currentVersionId String?      @unique
   currentVersion   DeckVersion? @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
 
+  swaps DeckSwap[]
+
+  // Set when the user deletes the deck. The row, its versions and its swap
+  // history stay, so it can be restored. Every Prisma read of a user's decks
+  // must filter `deletedAt: null`; RLS does the same for GraphQL and the Data API.
+  deletedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -170,6 +178,9 @@ model DeckVersion {
   currentOf Deck?      @relation("CurrentVersion")
   cards     DeckCard[]
   games     GameLog[]
+
+  swapsFrom DeckSwap[] @relation("SwapFrom")
+  createdBy DeckSwap?  @relation("SwapTo")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -225,6 +236,67 @@ model DeckCard {
 }
 
 // Deck-specific notes on a card — survives card removal from the deck
+// One applied bulk swap, like a git commit: it reads one version and creates
+// another (docs/plans/bulk-swaps.md). Never deleted — undoing a swap adds a new
+// one with `revertsSwapId` set. Only description and swappedAt may change.
+model DeckSwap {
+  id     String @id @default(uuid()) // also the initial name of toVersion
+  deckId String
+  deck   Deck   @relation(fields: [deckId], references: [id], onDelete: Cascade)
+
+  // NoAction, so the database refuses to delete a version the history needs.
+  // Not Restrict: that would also block cascades that remove both sides.
+  fromVersionId String
+  fromVersion   DeckVersion @relation("SwapFrom", fields: [fromVersionId], references: [id], onDelete: NoAction)
+  toVersionId   String      @unique
+  toVersion     DeckVersion @relation("SwapTo", fields: [toVersionId], references: [id], onDelete: NoAction)
+
+  description String?
+  swappedAt   DateTime // calendar day, stored at 12:00 UTC like GameLog.playedAt
+
+  revertsSwapId String?
+  reverts       DeckSwap?  @relation("SwapReverts", fields: [revertsSwapId], references: [id], onDelete: NoAction)
+  revertedBy    DeckSwap[] @relation("SwapReverts")
+
+  cards DeckSwapCard[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([deckId, createdAt])
+  @@index([fromVersionId])
+  @@index([revertsSwapId])
+}
+
+enum SwapDirection {
+  OUT
+  IN
+}
+
+enum SwapSource {
+  MAIN
+  POTENTIAL
+  WISHLIST
+  LIBRARY
+  SEARCH
+}
+
+// Stored rather than derived by diffing the two versions, because later builder
+// edits to either one would change the diff.
+model DeckSwapCard {
+  swapId    String
+  swap      DeckSwap      @relation(fields: [swapId], references: [id], onDelete: Cascade)
+  cardId    String
+  card      Card          @relation(fields: [cardId], references: [id])
+  direction SwapDirection
+  quantity  Int
+  source    SwapSource // where the card was before; always MAIN when OUT
+  toSlot    String? // where it went: "main" when IN; "maybe", "wishlist" or null (no row) when OUT
+
+  @@id([swapId, cardId])
+  @@index([cardId])
+}
+
 model CardAnnotation {
   id        String   @id @default(cuid())
   deckId    String

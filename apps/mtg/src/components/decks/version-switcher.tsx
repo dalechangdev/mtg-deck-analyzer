@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NewVersionModal } from "./new-version-modal";
-import { compareUrl, deckPageUrl, gamesPageUrl, type VersionSummary } from "@/lib/deck-api";
+import { compareUrl, deckPageUrl, gamesPageUrl, versionLabel, type VersionSummary } from "@/lib/deck-api";
 
 interface Props {
   deckId: string;
@@ -14,7 +14,8 @@ interface Props {
 }
 
 function label(version: VersionSummary): string {
-  return version.isCurrent ? `${version.name} (current)` : version.name;
+  const name = versionLabel(version);
+  return version.isCurrent ? `${name} (current)` : name;
 }
 
 const chip =

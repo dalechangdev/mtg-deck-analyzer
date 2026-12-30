@@ -8,7 +8,7 @@ export async function GET() {
   if (auth.response) return auth.response;
 
   const decks = await prisma.deck.findMany({
-    where: { userId: auth.userId },
+    where: { userId: auth.userId, deletedAt: null },
     orderBy: { updatedAt: "desc" },
     include: {
       // Commander and card count describe the version the deck opens on.

@@ -19,7 +19,7 @@ export default async function DeckVersionsPage({
   const userId = await requireUserId();
 
   const deck = await prisma.deck.findFirst({
-    where: { id, userId },
+    where: { id, userId, deletedAt: null },
     select: { name: true },
   });
   if (!deck) notFound();

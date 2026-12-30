@@ -63,6 +63,8 @@ export async function loadVersionSummaries(deckId: string): Promise<VersionSumma
         parentVersionId: true,
         createdAt: true,
         updatedAt: true,
+        createdBy: { select: { id: true, description: true, swappedAt: true } },
+        _count: { select: { swapsFrom: true } },
       },
     }),
   ]);
@@ -105,6 +107,12 @@ export async function loadVersionSummaries(deckId: string): Promise<VersionSumma
     isCurrent: v.id === currentVersionId,
     mainCount: mainCountById.get(v.id) ?? 0,
     record: recordById.get(v.id) ?? { games: 0, wins: 0, losses: 0, draws: 0 },
+    swap: v.createdBy && {
+      id: v.createdBy.id,
+      description: v.createdBy.description,
+      swappedAt: v.createdBy.swappedAt.toISOString().slice(0, 10),
+    },
+    inSwapHistory: v.createdBy !== null || v._count.swapsFrom > 0,
     createdAt: v.createdAt.toISOString(),
     updatedAt: v.updatedAt.toISOString(),
   }));

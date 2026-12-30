@@ -1,3 +1,5 @@
+import type { SwapMove } from "@/lib/deck-swap";
+
 // Client-safe URL builders and shapes for deck pages and the deck API. No server imports.
 
 /** One row of a deck's version list, as the versions API and pages hand it to clients. */
@@ -11,9 +13,28 @@ export type VersionSummary = {
   mainCount: number;
   /** Games with no recorded result count toward `games` but none of the three. */
   record: { games: number; wins: number; losses: number; draws: number };
+  /** The swap that created this version, if one did. */
+  swap: { id: string; description: string | null; swappedAt: string } | null;
+  /** A swap started from or created this version, so it can't be deleted. */
+  inSwapHistory: boolean;
   createdAt: string;
   updatedAt: string;
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Swaps name their version with a UUID; show it like a short git hash. */
+export function shortVersionName(name: string): string {
+  return UUID.test(name) ? name.slice(0, 8) : name;
+}
+
+/** Short name plus the swap's date and description, for lists of versions. */
+export function versionLabel(version: Pick<VersionSummary, "name" | "swap">): string {
+  const short = shortVersionName(version.name);
+  // A renamed version already says what it is.
+  if (!version.swap || short === version.name) return short;
+  return [short, version.swap.swappedAt, version.swap.description].filter(Boolean).join(" · ");
+}
 
 /** A version's card list, or one card in it when `deckCardId` is given. */
 export function versionCardsUrl(deckId: string, versionId: string, deckCardId?: string): string {
@@ -51,11 +72,43 @@ export function versionsApiUrl(deckId: string, versionId?: string): string {
 export function deckPageUrl(
   deckId: string,
   versionId: string,
-  subpath: "" | "/build" | "/builder" | "/builder/sacrifice" | "/analysis" | "/versions" = "",
+  subpath: "" | "/build" | "/builder" | "/builder/sacrifice" | "/analysis" | "/versions" | "/swaps" = "",
   params: Record<string, string> = {}
 ): string {
   const search = new URLSearchParams({ ...params, v: versionId });
   return `/decks/${deckId}${subpath}?${search}`;
+}
+
+/** One swap in a deck's history, as the swaps API and page hand it to clients. */
+export type SwapEntry = {
+  id: string;
+  fromVersion: { id: string; name: string };
+  toVersion: { id: string; name: string };
+  description: string | null;
+  /** Calendar date, `YYYY-MM-DD`. */
+  swappedAt: string;
+  /** Set when this swap undid an earlier one. */
+  revertsSwapId: string | null;
+  /** Swaps that undid this one. */
+  revertedByIds: string[];
+  cards: (SwapMove & { name: string })[];
+};
+
+/** What a revert would do, from the revert endpoint's dry run. */
+export type RevertPreview = {
+  cards: (SwapMove & { name: string })[];
+  skipped: { cardId: string; name: string; reason: string }[];
+};
+
+/** Apply a swap on top of a version. */
+export function versionSwapsUrl(deckId: string, versionId: string): string {
+  return `/api/decks/${deckId}/versions/${versionId}/swaps`;
+}
+
+/** The deck's swap history, or one swap in it. */
+export function swapsApiUrl(deckId: string, swapId?: string): string {
+  const base = `/api/decks/${deckId}/swaps`;
+  return swapId ? `${base}/${swapId}` : base;
 }
 
 export type GameResult = "WIN" | "LOSS" | "DRAW";

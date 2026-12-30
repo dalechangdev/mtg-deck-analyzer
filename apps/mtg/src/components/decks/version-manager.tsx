@@ -10,7 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { NewVersionModal } from "./new-version-modal";
-import { compareUrl, deckPageUrl, gamesPageUrl, versionsApiUrl, type VersionSummary } from "@/lib/deck-api";
+import { RevertSwapModal } from "./revert-swap-modal";
+import {
+  compareUrl,
+  deckPageUrl,
+  gamesPageUrl,
+  shortVersionName,
+  versionsApiUrl,
+  type VersionSummary,
+} from "@/lib/deck-api";
 
 interface Props {
   deckId: string;
@@ -29,12 +37,13 @@ export function VersionManager({ deckId, versionId, versions }: Props) {
   // Read straight from props — router.refresh() re-renders the server page, and
   // copying the list into state would freeze it at its first value.
   const [branchFrom, setBranchFrom] = useState<VersionSummary | null>(null);
+  const [reverting, setReverting] = useState<VersionSummary["swap"]>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const namesById = new Map(versions.map((v) => [v.id, v.name]));
+  const namesById = new Map(versions.map((v) => [v.id, shortVersionName(v.name)]));
   const onlyOne = versions.length === 1;
 
   /** Runs a write, toasts the server's error on failure. Returns whether it succeeded. */
@@ -126,6 +135,16 @@ export function VersionManager({ deckId, versionId, versions }: Props) {
         />
       )}
 
+      {reverting && (
+        <RevertSwapModal
+          deckId={deckId}
+          versionId={versionId}
+          versionName={namesById.get(versionId) ?? "this version"}
+          swap={reverting}
+          onClose={() => setReverting(null)}
+        />
+      )}
+
       <ul className="space-y-3">
         {versions.map((version) => {
           const busy = busyId === version.id;
@@ -162,7 +181,7 @@ export function VersionManager({ deckId, versionId, versions }: Props) {
                     title="Rename"
                     className="text-ui font-medium hover:underline underline-offset-4"
                   >
-                    {version.name}
+                    {shortVersionName(version.name)}
                   </button>
                 )}
 
@@ -170,6 +189,15 @@ export function VersionManager({ deckId, versionId, versions }: Props) {
                   <span className="text-label px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
                     Current
                   </span>
+                )}
+                {version.swap && (
+                  <Link
+                    href={`${deckPageUrl(deckId, version.id, "/swaps")}#swap-${version.swap.id}`}
+                    className="text-label text-muted-foreground hover:text-foreground"
+                  >
+                    swap · {version.swap.swappedAt}
+                    {version.swap.description && ` · ${version.swap.description}`}
+                  </Link>
                 )}
                 {version.parentVersionId && (
                   <span className="text-label text-muted-foreground">
@@ -233,17 +261,35 @@ export function VersionManager({ deckId, versionId, versions }: Props) {
                     Make current
                   </Button>
                 )}
-                <Button
-                  variant="destructive"
-                  size="xs"
-                  className="ml-auto"
-                  disabled={busy || onlyOne}
-                  title={onlyOne ? "A deck needs at least one version" : undefined}
-                  onClick={() => remove(version)}
-                  onBlur={() => setConfirmDeleteId(null)}
-                >
-                  {confirmDeleteId === version.id ? "Click again to delete" : "Delete"}
-                </Button>
+                {version.swap ? (
+                  // Swap history is never deleted, so a swap's version can only be reverted.
+                  <Button
+                    variant="destructive"
+                    size="xs"
+                    className="ml-auto"
+                    onClick={() => setReverting(version.swap)}
+                  >
+                    Revert swap
+                  </Button>
+                ) : (
+                  <Button
+                    variant="destructive"
+                    size="xs"
+                    className="ml-auto"
+                    disabled={busy || onlyOne || version.inSwapHistory}
+                    title={
+                      onlyOne
+                        ? "A deck needs at least one version"
+                        : version.inSwapHistory
+                          ? "A swap started from this version, so the history needs it"
+                          : undefined
+                    }
+                    onClick={() => remove(version)}
+                    onBlur={() => setConfirmDeleteId(null)}
+                  >
+                    {confirmDeleteId === version.id ? "Click again to delete" : "Delete"}
+                  </Button>
+                )}
               </div>
             </li>
           );

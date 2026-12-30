@@ -14,6 +14,9 @@ import { getUserId } from "@/lib/auth";
  *
  * A deck that exists but belongs to somebody else answers 404, not 403:
  * a 403 confirms the id is real, which is an enumeration oracle.
+ *
+ * A deck the caller deleted (`deletedAt`) answers 404 here as well. Only
+ * /api/decks/[id]/restore looks past that.
  */
 type Gate =
   | { userId: string; response?: never }
@@ -25,7 +28,7 @@ export async function requireDeckAccess(deckId: string): Promise<Gate> {
     return { response: Response.json({ error: "Not signed in" }, { status: 401 }) };
   }
 
-  const owned = await prisma.deck.count({ where: { id: deckId, userId } });
+  const owned = await prisma.deck.count({ where: { id: deckId, userId, deletedAt: null } });
   if (owned !== 1) {
     return { response: Response.json({ error: "Not found" }, { status: 404 }) };
   }
@@ -51,7 +54,7 @@ export async function requireVersionAccess(deckId: string, versionId: string): P
   }
 
   const owned = await prisma.deckVersion.count({
-    where: { id: versionId, deckId, deck: { userId } },
+    where: { id: versionId, deckId, deck: { userId, deletedAt: null } },
   });
   if (owned !== 1) {
     return { response: Response.json({ error: "Not found" }, { status: 404 }) };

@@ -78,7 +78,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 /**
  * DELETE — remove the version, its cards and its game log.
  *
- * A deck always keeps at least one version, so the last one answers 409. If the
+ * A version that a swap started from or created answers 409: history is never
+ * deleted, only reverted. A deck always keeps at least one version, so the last one answers 409. If the
  * deleted version was current, "current" passes to its parent when that still
  * exists, otherwise to the newest remaining version.
  */
@@ -99,6 +100,13 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     });
     if (!version) return "gone" as const;
 
+    // Swap history is append-only and points at its versions. The foreign keys
+    // refuse this too; asking first turns that into a readable answer.
+    const swaps = await tx.deckSwap.count({
+      where: { OR: [{ fromVersionId: versionId }, { toVersionId: versionId }] },
+    });
+    if (swaps > 0) return "in-history" as const;
+
     const remaining = await tx.deckVersion.findMany({
       where: { deckId, id: { not: versionId } },
       orderBy: { createdAt: "desc" },
@@ -115,11 +123,23 @@ export async function DELETE(_req: Request, { params }: Ctx) {
       await tx.deck.update({ where: { id: deckId }, data: { currentVersionId: next.id } });
     }
 
+    // Keep the ancestry connected: reverting a swap reads it to tell whether the
+    // swap is still in effect in a later version.
+    await tx.deckVersion.updateMany({
+      where: { deckId, parentVersionId: versionId },
+      data: { parentVersionId: version.parentVersionId },
+    });
     await tx.deckVersion.delete({ where: { id: versionId } });
     return "deleted" as const;
   });
 
   if (outcome === "gone") return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (outcome === "in-history") {
+    return NextResponse.json(
+      { error: "This version is part of the swap history. Revert the swap instead." },
+      { status: 409 }
+    );
+  }
   if (outcome === "last") {
     return NextResponse.json(
       { error: "A deck needs at least one version — this is its last" },
