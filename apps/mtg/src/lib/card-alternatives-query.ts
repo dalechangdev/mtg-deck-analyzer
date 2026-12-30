@@ -10,6 +10,7 @@ import {
   MIN_MATCH,
   weighTags,
   type AlternativesResponse,
+  type ComparedCard,
   type SourceTag,
 } from "@/lib/card-alternatives";
 
@@ -47,9 +48,11 @@ export async function findAlternatives(
   const pageRows = ranked.slice((page - 1) * ALTERNATIVES_PAGE_SIZE, page * ALTERNATIVES_PAGE_SIZE);
   const ids = pageRows.map((r) => r.id);
 
+  // The replaced card is loaded alongside, so both sides of the comparison get
+  // their image and price from the same place.
   const [cards, shared, prices] = await Promise.all([
     prisma.card.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: [cardId, ...ids] } },
       select: {
         id: true,
         name: true,
@@ -63,12 +66,27 @@ export async function findAlternatives(
       select: { cardId: true, tagId: true },
     }),
     // Prices are a nicety here; Scryfall being down shouldn't hide the matches.
-    fetchLowestEurCents(ids).catch(() => new Map<string, number>()),
+    fetchLowestEurCents([cardId, ...ids]).catch(() => new Map<string, number>()),
   ]);
-  const cardById = new Map(cards.map((c) => [c.id, c]));
+  const cardById = new Map<string, ComparedCard>(
+    cards.map((c) => [
+      c.id,
+      {
+        id: c.id,
+        name: c.name,
+        typeLine: c.typeLine,
+        imageUrl: toImageUrl(c.printings, c.faces),
+        scryfallUri: c.printings[0]?.scryfallUri ?? null,
+        priceCents: prices.get(c.id) ?? null,
+      },
+    ])
+  );
+  const original = cardById.get(cardId);
+  if (!original) return null;
   const sharedKeys = new Set(shared.map((s) => `${s.cardId}|${s.tagId}`));
 
   return {
+    card: original,
     tags: tags.map((t) => ({
       slug: t.slug,
       label: t.label,
@@ -80,14 +98,9 @@ export async function findAlternatives(
       const c = cardById.get(id);
       if (!c) return [];
       return {
-        id,
-        name: c.name,
-        typeLine: c.typeLine,
-        imageUrl: toImageUrl(c.printings, c.faces),
-        scryfallUri: c.printings[0]?.scryfallUri ?? null,
+        ...c,
         match,
         sharedTags: used.filter((t) => sharedKeys.has(`${id}|${t.id}`)).map((t) => t.label),
-        priceCents: prices.get(id) ?? null,
       };
     }),
     page,

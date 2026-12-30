@@ -64,6 +64,8 @@ export function weighTags(tags: SourceTag[], totalCards: number, triviaRoots: re
 
 /** Wire format of `GET /api/cards/[id]/alternatives`. */
 export type AlternativesResponse = {
+  /** The card being replaced. */
+  card: ComparedCard;
   tags: { slug: string; label: string; description: string | null; usedForMatching: boolean }[];
   /** Alternatives fit inside this identity: the list's commanders', or the card's own without one. */
   colorIdentity: string[];
@@ -73,16 +75,19 @@ export type AlternativesResponse = {
   total: number;
 };
 
-export type Alternative = {
+export type ComparedCard = {
   id: string;
   name: string;
   typeLine: string;
   imageUrl: string | null;
   scryfallUri: string | null;
+  /** Cheapest Cardmarket printing per Scryfall, EUR. Null when unknown. */
+  priceCents: number | null;
+};
+
+export type Alternative = ComparedCard & {
   /** 0–1: how much of the card's tag weight this one covers. */
   match: number;
   /** Labels of the tags both cards carry, rarest first. */
   sharedTags: string[];
-  /** Cheapest Cardmarket printing per Scryfall, EUR. Null when unknown. */
-  priceCents: number | null;
 };

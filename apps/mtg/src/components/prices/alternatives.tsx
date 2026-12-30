@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalBody, ModalHeader } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ALTERNATIVES_PAGE_SIZE, type Alternative, type AlternativesResponse } from "@/lib/card-alternatives";
+import { ALTERNATIVES_PAGE_SIZE, type Alternative, type AlternativesResponse, type ComparedCard } from "@/lib/card-alternatives";
 import { COLOR_LABELS, COLOR_ORDER } from "@/lib/mtg-styles";
 import { formatCents } from "@/lib/price-summary";
 
@@ -71,7 +71,7 @@ function AlternativesModal({
   const [data, setData] = useState<AlternativesResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
   const commanders = commanderIds.join(",");
 
   useEffect(() => {
@@ -99,26 +99,30 @@ function AlternativesModal({
   function goTo(next: number) {
     setFailed(false);
     setPage(next);
-    bodyRef.current?.scrollTo({ top: 0 });
+    // The column itself scrolls when side by side, the modal body when stacked.
+    resultsRef.current?.scrollTo({ top: 0 });
+    resultsRef.current?.scrollIntoView({ block: "start" });
   }
 
   return (
-    <Modal open onClose={onClose} size="lg">
-      <ModalHeader
-        title={`Alternatives to ${target.name}`}
-        description={target.priceLabel ? `${target.priceLabel} on Ítaca` : "No Ítaca price"}
-      />
-      <ModalBody ref={bodyRef} className="space-y-5 p-5">
-        <section className="space-y-2">
-          <h3 className="text-label font-medium uppercase tracking-wide text-muted-foreground">Scryfall tags</h3>
-          {data ? (
-            <TagList tags={data.tags} />
-          ) : (
-            !failed && <Skeleton className="h-12 w-full" />
-          )}
-        </section>
+    <Modal open onClose={onClose} size="xl" className="md:h-[85vh]">
+      <ModalHeader title={`Alternatives to ${target.name}`} />
+      {/* Side by side, each column scrolls on its own so the original stays in
+          view; stacked on a narrow screen, the whole body scrolls. */}
+      <ModalBody className="md:flex md:overflow-hidden">
+        <aside className="space-y-5 border-b border-border p-5 md:w-72 md:flex-shrink-0 md:overflow-y-auto md:border-r md:border-b-0">
+          <OriginalCard target={target} card={data?.card ?? null} failed={failed} />
+          <section className="space-y-2">
+            <h3 className="text-label font-medium uppercase tracking-wide text-muted-foreground">Scryfall tags</h3>
+            {data ? <TagList tags={data.tags} /> : !failed && <Skeleton className="h-12 w-full" />}
+          </section>
+        </aside>
 
-        <section className="space-y-3" aria-busy={loading}>
+        <section
+          ref={resultsRef}
+          className="space-y-3 p-5 md:min-w-0 md:flex-1 md:overflow-y-auto"
+          aria-busy={loading}
+        >
           <div>
             <h3 className="text-label font-medium uppercase tracking-wide text-muted-foreground">
               Cards with these tags{data && ` (${data.total})`}
@@ -153,7 +157,7 @@ function AlternativesModal({
                 : "This card has no tags to match on."}
             </p>
           ) : (
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {loading || !data
                 ? Array.from({ length: ALTERNATIVES_PAGE_SIZE }, (_, i) => (
                     <li key={i}>
@@ -211,33 +215,61 @@ function TagList({ tags }: { tags: AlternativesResponse["tags"] }) {
   );
 }
 
-function AlternativeCard({ card, inList }: { card: Alternative; inList: boolean }) {
-  const image = card.imageUrl ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={card.imageUrl} alt="" loading="lazy" className="aspect-[63/88] w-full rounded-xl object-cover shadow-md" />
-  ) : (
-    <div className="flex aspect-[63/88] w-full items-center justify-center rounded-xl bg-muted p-3 text-center text-body text-muted-foreground">
-      {card.typeLine}
-    </div>
+/** What the alternatives are measured against: the image, and both prices. */
+function OriginalCard({ target, card, failed }: { target: Target; card: ComparedCard | null; failed: boolean }) {
+  return (
+    <section className="space-y-2" aria-label="Original card">
+      <div className="mx-auto w-48 space-y-1 text-body md:w-full">
+        {card ? <CardFace card={card} /> : !failed && <Skeleton className="aspect-[63/88] w-full rounded-xl" />}
+      </div>
+      <dl className="space-y-1 text-ui tabular-nums">
+        <div className="flex justify-between gap-2">
+          <dt className="text-muted-foreground">Ítaca</dt>
+          <dd>{target.priceLabel ?? "No price"}</dd>
+        </div>
+        {card && (
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Cardmarket</dt>
+            <dd>{card.priceCents != null ? formatCents(card.priceCents, "EUR") : "No price"}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
+}
+
+/** Image and name, linking to Scryfall when we have the page. */
+function CardFace({ card }: { card: ComparedCard }) {
+  const face = (
+    <>
+      {card.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={card.imageUrl} alt="" loading="lazy" className="aspect-[63/88] w-full rounded-xl object-cover shadow-md" />
+      ) : (
+        <div className="flex aspect-[63/88] w-full items-center justify-center rounded-xl bg-muted p-3 text-center text-body text-muted-foreground">
+          {card.typeLine}
+        </div>
+      )}
+      <span className="block">{card.name}</span>
+    </>
+  );
+  if (!card.scryfallUri) return <div className="space-y-1 font-medium">{face}</div>;
+  return (
+    <a
+      href={card.scryfallUri}
+      target="_blank"
+      rel="noreferrer"
+      className="block space-y-1 font-medium underline-offset-2 hover:underline"
+    >
+      {face}
+    </a>
+  );
+}
+
+function AlternativeCard({ card, inList }: { card: Alternative; inList: boolean }) {
   return (
     <li className="min-w-0 space-y-1 text-body">
-      {card.scryfallUri ? (
-        <a
-          href={card.scryfallUri}
-          target="_blank"
-          rel="noreferrer"
-          className="block space-y-1 font-medium underline-offset-2 hover:underline"
-        >
-          {image}
-          <span className="block">{card.name}</span>
-        </a>
-      ) : (
-        <>
-          {image}
-          <span className="block font-medium">{card.name}</span>
-        </>
-      )}
+      <CardFace card={card} />
       <p className="flex justify-between gap-2 tabular-nums">
         <span>{card.priceCents != null ? formatCents(card.priceCents, "EUR") : "No price"}</span>
         <span className="text-muted-foreground">{Math.round(card.match * 100)}% match</span>

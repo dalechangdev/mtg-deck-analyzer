@@ -11,8 +11,14 @@ match first, so an expensive card can be swapped for a cheaper one.
 | 3 | `fetchLowestEurCents` in `src/lib/scryfall.ts` | done |
 | 4 | Column and modal: `src/components/prices/alternatives.tsx` | done — live and saved searches share `PriceTable` |
 | 5 | Browser check | partly — table and modal checked in headless Chrome on a scratch page with live data; not yet checked signed in on `/prices` |
+| 6 | Original card beside the alternatives, two columns | done — each column scrolls; stacked below `md` |
 
 ## Design
+
+**Original on the left, alternatives on the right.** The left column shows the
+replaced card with its Ítaca price and its Cardmarket price. The second is there
+because the alternatives only have Cardmarket prices, so it is the like-for-like
+comparison.
 
 **Rarity-weighted tag overlap.** A tag weighs `ln(cards / cards with the tag)`;
 a match is the share of the source card's total weight the other card carries.
