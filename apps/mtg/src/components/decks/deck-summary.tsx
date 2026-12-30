@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { CATEGORY_ORDER, getCardCategory, validateDeck } from "@/lib/commander";
 import type { DeckEntry } from "@/lib/commander";
+import { deckOwnership } from "@/lib/deck-ownership";
 import { SectionLabel } from "@/components/ui/section-header";
 
 interface Props {
@@ -40,8 +41,7 @@ export function DeckSummary({ entries, maybeboardName, wishlistName }: Props) {
       ? spells.reduce((sum, e) => sum + (e.cmc ?? 0) * e.quantity, 0) / spellCount
       : 0;
 
-    const slotted = entries.filter((e) => e.slot === "main");
-    const owned = slotted.filter((e) => (e.ownedQuantity ?? 0) >= e.quantity).length;
+    const ownership = deckOwnership(entries);
 
     return {
       validation,
@@ -50,8 +50,8 @@ export function DeckSummary({ entries, maybeboardName, wishlistName }: Props) {
       wishlistCount,
       byCategory,
       avgMv,
-      owned,
-      needed: slotted.length - owned,
+      owned: ownership.owned,
+      needed: ownership.needed.length,
       isValid:
         validation.cardCount === 100 &&
         validation.commanderSet &&

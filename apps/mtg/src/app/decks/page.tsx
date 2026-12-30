@@ -5,6 +5,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PageShell } from "@/components/ui/shell";
 import { DeleteDeckButton, RestoreDeckButton } from "@/components/decks/deck-delete-buttons";
+import { DeckStatusBadge } from "@/components/decks/deck-status-badge";
+import { deckOwnership, type OwnableCard } from "@/lib/deck-ownership";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,32 @@ export default async function DecksPage() {
       },
     },
   });
+
+  // Every main-deck card of those versions with the viewer's Library count, for
+  // the Physical/Theory badge. Scoped by ids from the user-filtered query above.
+  const mainCards = await prisma.deckCard.findMany({
+    where: {
+      versionId: { in: decks.flatMap((d) => d.currentVersionId ?? []) },
+      slot: "main",
+    },
+    select: {
+      versionId: true,
+      quantity: true,
+      card: {
+        select: { libraryEntries: { where: { userId }, take: 1, select: { quantity: true } } },
+      },
+    },
+  });
+  const cardsByVersion = new Map<string, OwnableCard[]>();
+  for (const row of mainCards) {
+    const cards = cardsByVersion.get(row.versionId) ?? [];
+    cards.push({
+      slot: "main",
+      quantity: row.quantity,
+      ownedQuantity: row.card.libraryEntries[0]?.quantity,
+    });
+    cardsByVersion.set(row.versionId, cards);
+  }
 
   const deleted = await prisma.deck.findMany({
     where: { userId, deletedAt: { not: null } },
@@ -68,6 +96,7 @@ export default async function DecksPage() {
           {decks.map((deck) => {
             const commanderCard = deck.currentVersion?.cards[0]?.card;
             const cardCount = deck.currentVersion?._count.cards ?? 0;
+            const ownership = deckOwnership(cardsByVersion.get(deck.currentVersionId ?? "") ?? []);
             const printing = commanderCard?.printings[0];
             const imageUris = printing?.imageUris as Record<string, string> | null;
             const imageUrl =
@@ -100,7 +129,10 @@ export default async function DecksPage() {
                     {commanderCard && (
                       <div className="text-body text-muted-foreground truncate">{commanderCard.name}</div>
                     )}
-                    <div className="text-body text-muted-foreground">{cardCount} / 100 cards</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-body text-muted-foreground">{cardCount} / 100 cards</span>
+                      <DeckStatusBadge ownership={ownership} />
+                    </div>
                   </div>
                 </Link>
                 <DeleteDeckButton id={deck.id} name={deck.name} />

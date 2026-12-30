@@ -14,6 +14,8 @@ import { toastManager } from "@/lib/toast";
 import { Input } from "@/components/ui/input";
 import { deckPageUrl, versionCardsUrl, type VersionSummary } from "@/lib/deck-api";
 import { VersionSwitcher } from "./version-switcher";
+import { DeckStatusBadge } from "./deck-status-badge";
+import { deckOwnership } from "@/lib/deck-ownership";
 import { validateDeck, isBasicLand, isManaRamp } from "@/lib/commander";
 import { extractThemes } from "@/lib/synergy";
 import { ManaCurve } from "./mana-curve";
@@ -106,16 +108,8 @@ export function DeckBuilder({
   );
 
   // Ownership tally over the main deck — drives the "what would it cost to build" summary
-  const ownership = useMemo(() => {
-    const mainEntries = entries.filter((e) => e.slot === "main");
-    const needed: DeckEntry[] = [];
-    let owned = 0;
-    for (const e of mainEntries) {
-      if ((e.ownedQuantity ?? 0) >= e.quantity) owned++;
-      else needed.push(e);
-    }
-    return { total: mainEntries.length, owned, needed };
-  }, [entries]);
+  // and the Physical/Theory badge.
+  const ownership = useMemo(() => deckOwnership(entries), [entries]);
 
   const commanderThemes = useMemo<Set<SynergyTheme>>(() => {
     if (!commander) return new Set();
@@ -446,20 +440,12 @@ export function DeckBuilder({
             </Link>
           )}
 
-          {ownership.total > 0 && (
-            <span
-              title={`You own ${ownership.owned} of ${ownership.total} main-deck cards`}
-              className={`text-body px-2 py-0.5 rounded-full font-medium ${
-                ownership.needed.length === 0
-                  ? "bg-success-surface-strong text-success"
-                  : "bg-muted/60 text-muted-foreground"
-              }`}
-            >
-              {ownership.needed.length === 0
-                ? "All owned"
-                : `Owned ${ownership.owned} · Need ${ownership.needed.length}`}
+          {ownership.needed.length > 0 && (
+            <span className="text-body text-muted-foreground">
+              Owned {ownership.owned} · Need {ownership.needed.length}
             </span>
           )}
+          <DeckStatusBadge ownership={ownership} />
 
           <span
             className={`text-ui font-mono font-medium ${
