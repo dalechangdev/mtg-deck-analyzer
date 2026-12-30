@@ -15,7 +15,7 @@ removed, and undoing a swap adds a new entry.
 | 6 | "Already in Deck X" warning | done |
 | 7 | "Swap commander" (clones the deck) | done |
 | 8 | Soft-deleted decks: delete button, "Deleted decks" list, restore | done |
-| 9 | Apply `20261230120000_add_deck_swaps` to the hosted project | not started — must happen before this code runs against it |
+| 9 | Apply `20261230120000_add_deck_swaps` to the hosted project | done |
 
 ## Decided with the user
 
