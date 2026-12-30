@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { LoadingBar } from "@/components/ui/loading-bar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
@@ -73,6 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             )}
           </div>
         </header>
+        <LoadingBar />
         <main className="flex-1">{children}</main>
       </body>
     </html>

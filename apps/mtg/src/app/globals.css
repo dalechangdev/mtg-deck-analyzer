@@ -26,6 +26,15 @@
   --text-title--line-height: calc(1.75 / 1.25);
   --text-display: 2.25rem;                      /* 36px — hero            */
   --text-display--line-height: calc(2.5 / 2.25);
+
+  /* ── Motion ───────────────────────────────────────────────────────────
+     The indeterminate sweep of the loading bar; the bar is a third of the
+     track, so 300% of its own width carries it off the far edge.         */
+  --animate-loading-bar: loading-bar 1.2s ease-in-out infinite;
+  @keyframes loading-bar {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
