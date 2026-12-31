@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_ORDER, getCardCategory } from "@/lib/commander";
@@ -228,19 +228,33 @@ function AddPanel({
   const [colors, setColors] = useState<string[]>([]);
   const [results, setResults] = useState<CardData[]>([]);
   const [loading, setLoading] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    clearTimeout(debounceRef.current ?? undefined);
-    debounceRef.current = setTimeout(async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
       setLoading(true);
       const params = new URLSearchParams({ limit: "30" });
       if (query) params.set("q", query);
       if (colors.length > 0) params.set("colors", colors.join(","));
-      const res = await fetch(`/api/cards?${params}`);
-      if (res.ok) setResults(await res.json());
-      setLoading(false);
+      try {
+        const res = await fetch(`/api/cards?${params}`, { signal });
+        if (res.ok) {
+          const cards = await res.json();
+          if (!signal.aborted) setResults(cards);
+        }
+      } catch (err) {
+        if (!signal.aborted) console.error("Card search failed", err);
+      } finally {
+        // A superseded request leaves the spinner to the one that replaced it.
+        if (!signal.aborted) setLoading(false);
+      }
     }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, colors]);
 
   function toggleColor(c: string) {
